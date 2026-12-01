@@ -25,7 +25,94 @@ Two principles:
 
 ---
 
-## 2. CT in five paragraphs
+## 2. Digital phantoms and virtual CT: what they are and why they're used
+
+### 2.1 Digital (computational) phantoms
+A **digital phantom** is a computer model of the body (or of a test object) that says,
+for every point in space, *what material is there*. A physical phantom is a plastic or
+water object you put in a real scanner; a digital phantom plays the same role inside a
+simulator. Högberg & Winter (2026) describe digital phantoms as *"virtual representations
+of the human body used in medical research to test equipment, train medical
+professionals and develop or validate algorithms"*.
+
+Common families, from simple to realistic:
+
+| Family | How the anatomy is described | Examples | Strength / weakness |
+|---|---|---|---|
+| **Analytic / stylised** | geometric primitives (ellipsoids, cylinders) with closed-form ray integrals | Shepp-Logan, FORBILD, CTDI and QA phantoms; XCIST `.ppm` analytic phantoms | exact and fast, but not anatomical |
+| **Voxel** | a 3D grid of labels or material fractions, often segmented from real patient images | ICRP reference phantoms; XCIST voxelized phantoms; *our dental baseline* | real anatomy, but fixed resolution and a single body |
+| **Surface / BREP** | NURBS or polygon-mesh organ surfaces, deformable and scalable | **XCAT** (Segars et al.), polygonal phantoms in XCIST | smooth at any resolution, can model motion (breathing, heartbeat), many body types |
+| **Hybrid** | surfaces voxelized at the resolution you need | *our thorax baseline* (XCAT → 0.25 mm voxels) | combines both |
+
+Another useful axis, emphasised by Högberg & Winter, is **where the data comes from**:
+* **Clinical-data-derived phantoms** are built from a real scan. Our dental baseline is a
+  real CBCT converted to materials. They are anchored in an observed body, but they
+  inherit that scan's noise, artefacts, resolution and patient-specific quirks (here:
+  orthodontic brackets and a cropped skull).
+* **Synthetic phantoms** are designed or generated rather than measured, like XCAT
+  anatomy, or our anomalies. They are fully controllable, but "truth" is whatever the
+  model says.
+
+### 2.2 Virtual CT (virtual imaging)
+**Virtual CT** chains three models:
+`digital phantom → scanner simulator (X-ray physics) → reconstruction → images`.
+XCIST packages exactly these three parts. Its paper (Wu et al., 2022) describes it as
+*"physics-based, written in Python and C/C++"*, with *"three major subsets: digital
+phantoms, the simulator itself (CatSim), and image reconstruction algorithms"*. When many
+virtual patients are scanned with virtual protocols to answer a clinical or engineering
+question, the result is called a *virtual imaging trial* (VIT), or *in-silico trial*.
+
+### 2.3 Why use it
+* **Known ground truth.** Every voxel's material is known, so you can measure *error*,
+  not just "looks plausible": HU accuracy, resolution, noise, lesion detectability,
+  segmentation accuracy. ctsim's `validate.py` depends on this.
+* **No patient dose, no ethics constraints on repetition.** The same "patient" can be
+  scanned 100 times with different kVp, mAs, kernels or slice thicknesses, which is
+  impossible clinically.
+* **Isolating physics effects.** Turn noise, beam hardening, focal-spot size or sampling
+  on and off one at a time. Wu et al. show XCIST's ability *"to attribute fundamental
+  image quality characteristics to specific parameters"* by varying noise and sampling.
+* **Faster and cheaper development.** Wu et al. note that imaging improvements
+  *"have evolved more slowly than would be ideal because lengthy preclinical and clinical
+  evaluation is required"* and that *"new ideas cannot be evaluated due to the high cost of
+  fabricating and testing prototypes"*. Simulation lets you test scanners and protocols
+  that don't exist yet.
+* **Rare or controlled cases.** Insert exactly the pathology you need (size, density,
+  location), with a pixel-perfect label. That's the purpose of ctsim's baseline + anomaly
+  design.
+* **AI data.** Large, perfectly labelled, privacy-free training and test sets, and
+  stress tests (dose, artefacts, implants) for algorithms. Högberg & Winter observe that
+  synthetic phantoms are valued for enhancing *"control and flexibility"* and for letting
+  researchers sidestep the "messiness" of real-world patients and clinical data.
+
+### 2.4 Limits: read before trusting results
+* **A simulation is only as good as its models.** Here, scatter isn't simulated, physics
+  sampling is reduced, tissue compositions are approximate, and the dental anatomy
+  carries CBCT artefacts. There is also an open misregistration bug (DEVLOG #1).
+* **"Ground truth" is constructed.** Högberg & Winter's analysis is that synthetic
+  phantoms function as *"known truths"*: *"workable approximations"*. They raise *"critical
+  questions about how reliable knowledge is produced from data detached from reality"*.
+  In practice: the phantom is the truth *of the simulation*, not of a patient.
+* **Domain gap.** Models trained only on simulated images may not transfer to real
+  scanners. Validate on real data, compare simulated and measured noise and resolution,
+  and report the simulation settings (ctsim writes them to `metadata.json`).
+* **Always label synthetic data as synthetic.** ctsim marks every DICOM file
+  (`ImageType=DERIVED\SECONDARY`, `SYNTHETIC^…` patient name, `ImageComments`), so images
+  can't be mistaken for clinical acquisitions later.
+
+### 2.5 References
+* Wu, FitzGerald, Zhang, Segars, Yu, Xu, De Man, Abadi, et al.,
+  "XCIST – An Open Access X-ray/CT Simulation Toolkit", *Physics in Medicine & Biology*,
+  2022. doi:[10.1088/1361-6560/ac9174](https://doi.org/10.1088/1361-6560/ac9174) ·
+  open access: [PMC10151073](https://pmc.ncbi.nlm.nih.gov/articles/PMC10151073/)
+* C. Högberg, P. Winter, "Digital phantoms in medical research: Synthetic data and the
+  pursuit of ground truth", *Big Data & Society*, 2026.
+  doi:[10.1177/20539517261447840](https://doi.org/10.1177/20539517261447840)
+* XCIST code and phantoms: <https://github.com/xcist> (main, phantoms-voxelized, documentation wiki).
+
+---
+
+## 3. CT in five paragraphs
 
 **Attenuation.** An X-ray beam through tissue loses intensity: I = I₀·exp(−∫μ dl). μ
 (linear attenuation coefficient, 1/mm) depends on the material *and the photon energy*.
@@ -52,7 +139,7 @@ and electronic noise (`physics.enableQuantumNoise/ElectronicNoise`).
 
 ---
 
-## 3. XCIST in practice
+## 4. XCIST in practice
 
 * Package: `gecatsim`. Entry: `ct = xc.CatSim(cfg1, cfg2, …)`, then `ct.run_all()` (air scan,
   offset scan, phantom scan, prep), then `recon.recon(ct)`.
@@ -97,7 +184,7 @@ map_i.raw:    cols×rows×slices values, x fastest
 
 ---
 
-## 4. Coordinate conventions (the #1 source of bugs)
+## 5. Coordinate conventions (the #1 source of bugs)
 
 **ctsim frame = DICOM LPS** for a head-first-supine patient:
 `+x → patient Left`, `+y → Posterior`, `+z → Superior`. Arrays are always `[z, y, x]`.
@@ -133,7 +220,7 @@ pixel (0,0) of each slice, z strictly increasing, `SliceThickness = SpacingBetwe
 
 ---
 
-## 5. Building phantoms from images (the dental path)
+## 6. Building phantoms from images (the dental path)
 
 `ctsim/build_dental.py`, following the method of XCIST's official `DICOM_to_voxelized_phantom.py`:
 1. **Intensity → HU.** Clinical CT is already HU. CBCT isn't, so map two anchors: air
@@ -150,7 +237,7 @@ pixel (0,0) of each slice, z strictly increasing, `SliceThickness = SpacingBetwe
 Because each voxel keeps its measured μ as a relative density, a misclassified voxel
 still attenuates correctly at E_eff. Only its energy dependence is approximate.
 
-## 6. Anomalies
+## 7. Anomalies
 
 `ctsim/anomalies.py`: a shape plus a soft-edge occupancy w ∈ [0,1]. Every existing material
 fraction inside is scaled by (1−w), then the new material is added with w·density. Result:
@@ -159,7 +246,7 @@ a new XCIST phantom in `output/<anat>/<case>/phantom/`, and a ground-truth label
 ground glass (density 0.3–0.5), cysts or periapical lesions (muscle or water in bone), implants
 (`ncat_titanium`), extractions (`"air"`, or muscle for a healed socket), calcifications.
 
-## 7. Validation: what each check proves
+## 8. Validation: what each check proves
 
 * `hu.*`: recon HU vs ground-truth HU (phantom μ at E_eff, where μ_water(E_eff) equals the
   calibrated value), in locally uniform regions only. Bias in bone is *expected* to be
@@ -170,7 +257,7 @@ ground glass (density 0.3–0.5), cysts or periapical lesions (muscle or water i
 * `slicer.*`: a real 3D Slicer imports it with the expected dimensions, spacing, origin
   and direction.
 
-## 8. Performance notes (Ryzen 5 5700X, 16 threads)
+## 9. Performance notes (Ryzen 5 5700X, 16 threads)
 
 * Thorax, 1 segment (984 views × 64 rows × 900 cols): ~200 s simulation + ~120 s recon.
 * Dental quick, 1 segment (492 views × 64 × 672): ~90 s + ~60 s.
@@ -179,7 +266,7 @@ ground glass (density 0.3–0.5), cysts or periapical lesions (muscle or water i
 * Cheap levers: `--quick`, fewer `viewsPerRotation`, fewer `energyCount`. Expensive levers
   for realism: `*SampleCount = 2`, scatter.
 
-## 9. Glossary
+## 10. Glossary
 
 kVp: peak tube voltage. mAs: tube current × time (dose and noise). Bowtie: shaped filter
 that equalises flux across the body. FOV: reconstructed field of view. Kernel: recon filter
