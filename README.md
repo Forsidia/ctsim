@@ -92,6 +92,8 @@ Each run writes to `output/<anatomy>/<case>/`:
   ```
   This writes `phantom/slicer_views/*.seg.nrrd` (named, coloured segments; use
   *Segmentations → Show 3D*) and `*_groundtruth_HU.nrrd` (pseudo-CT of a baseline).
+  `wholebody` also writes `xcat_wholebody_pseudoCT_HU.nrrd`, a greyscale volume (nominal HU per
+  label) to load together with the segmentation: a `.seg.nrrd` alone shows no image under *Volumes*.
   Drag and drop them into Slicer.
 
 ## 5. Anomalies

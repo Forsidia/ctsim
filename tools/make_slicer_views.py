@@ -10,7 +10,7 @@ and colours each label so it can be shown in 3D (Segmentations > Show 3D).
 
 Sub-commands
   wholebody  XCAT mesh-voxelized whole body (Interfile, 658x280x1764 uint16, 1 mm)
-             -> <out>/xcat_wholebody.seg.nrrd
+             -> <out>/xcat_wholebody.seg.nrrd + xcat_wholebody_pseudoCT_HU.nrrd (nominal HU per label)
   xcistchest official XCIST chest phantom (12 int8 material maps, 0.25 mm)
              -> <out>/xcist_chest_<vox>mm.seg.nrrd (one label per material, majority vote)
   baseline   a ctsim baseline / case phantom json
@@ -39,6 +39,8 @@ WHOLEBODY_LABELS = {1: ("body_soft_tissue", (0.86, 0.66, 0.55)), 2: ("airway", (
                     3: ("brain", (0.98, 0.80, 0.80)), 4: ("label4_small_mediastinal", (1.0, 1.0, 0.0)),
                     5: ("liver", (0.62, 0.23, 0.18)), 6: ("lungs", (0.30, 0.60, 0.90)),
                     7: ("skeleton", (0.95, 0.93, 0.85))}
+# nominal HU per whole-body label for the pseudo-CT companion volume (illustrative values)
+WHOLEBODY_NOMINAL_HU = {0: -1000, 1: 40, 2: -1000, 3: 35, 4: 40, 5: 55, 6: -750, 7: 700}
 CHEST_COLORS = {"ncat_water": (0.4, 0.6, 1.0), "ncat_muscle": (0.86, 0.45, 0.40), "ncat_lung": (0.30, 0.60, 0.90),
                 "ncat_dry_spine": (0.95, 0.93, 0.80), "ncat_dry_rib": (1.0, 1.0, 0.9),
                 "ncat_adipose": (0.95, 0.85, 0.55), "ncat_blood": (0.8, 0.1, 0.1), "ncat_heart": (0.9, 0.3, 0.3),
@@ -115,6 +117,13 @@ def cmd_wholebody(a):
     present = [int(v) for v in np.unique(lab) if v]
     write_nrrd(os.path.join(a.out, "xcat_wholebody.seg.nrrd"), lab, sp, origin,
                extra=seg_fields(present, WHOLEBODY_LABELS, lab))
+    # Companion scalar volume (pseudo-CT): nominal HU per label, same grid as the segmentation,
+    # so Slicer has a background image for slice views and volume rendering.
+    # These are illustrative tissue values, NOT a simulated or measured CT.
+    lut = np.full(256, -1000, np.int16)
+    for v, hu in WHOLEBODY_NOMINAL_HU.items():
+        lut[v] = hu
+    write_nrrd(os.path.join(a.out, "xcat_wholebody_pseudoCT_HU.nrrd"), lut[lab], sp, origin)
 
 
 def cmd_xcistchest(a):
