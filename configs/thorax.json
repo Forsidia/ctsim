@@ -14,7 +14,7 @@
   "baseline": {
     "builder": "thorax",
     "json": "phantom/thorax_baseline/thorax_baseline.json",
-    "source": "~/programming/datasets/medical/phantoms-voxelised/Adult_Male_50percentile_Chest_Phantom_1700x1050x900/adult_male_50percentile_chest.json",
+    "source": "/run/media/shreyak/DATA/datasets/dicom/digital_phantoms_voxelized/Adult_Male_50percentile_Chest_Phantom_1700x1050x900/adult_male_50percentile_chest.json",
     "z_range_mm": [
       -25.0,
       112.5

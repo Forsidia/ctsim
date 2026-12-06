@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-OPEN ISSUE #1 reproducer (see DEVLOG.md): check XCIST's per-material-map bounding-box
+Regression test for issue #1 (fixed 2026-12-06, see devlog/2026-12-06.md): check XCIST's per-material-map bounding-box
 offset convention.  Two bone spheres are stored as *cropped* maps at known off-centre
 positions; after simulation + FDK their reconstructed centroids must match.
 
@@ -38,10 +38,17 @@ def main():
     vol, zz, _ = run_axial_series(pj, cfgs, os.path.join(work, "run"), -12, 12, 24, 1.0, overrides=ov)
     b = vol > 0.035
     lab, n = ndimage.label(b)
+    found = []
     for i in range(1, n + 1):
         c = ndimage.center_of_mass(b, lab, i)
-        print("blob centroid z,y,x (mm):", round(zz[0] + c[0], 1), round(c[1] - 99.5, 1), round(c[2] - 99.5, 1),
-              "voxels", int((lab == i).sum()))
+        p = (zz[0] + c[0], c[1] - 99.5, c[2] - 99.5)
+        found.append(p)
+        print("blob centroid z,y,x (mm):", *(round(v, 1) for v in p), "voxels", int((lab == i).sum()))
+    ok = n == 2
+    for exp in ((4, 10, 40), (-5, -35, -20)):
+        ok &= any(max(abs(a - e) for a, e in zip(p, exp)) < 1.0 for p in found)
+    print("PASS" if ok else "FAIL: centroids do not match the phantom")
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

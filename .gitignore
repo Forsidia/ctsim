@@ -10,8 +10,10 @@ phantom/slicer_views/
 output/*
 !output/dental/
 !output/thorax/
+!output/icrp_jaw/
 output/dental/*
 output/thorax/*
+output/icrp_jaw/*
 !output/*/.gitkeep
 
 # XCIST intermediate files if run from repo root
@@ -20,3 +22,6 @@ output/thorax/*
 *.scan
 *.prep
 *.raw
+phantom/_prefix/
+# ICRP mesh parse cache
+*_mesh_cache.npz

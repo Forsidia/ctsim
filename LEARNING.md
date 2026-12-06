@@ -88,7 +88,7 @@ question, the result is called a *virtual imaging trial* (VIT), or *in-silico tr
 ### 2.4 Limits: read before trusting results
 * **A simulation is only as good as its models.** Here, scatter isn't simulated, physics
   sampling is reduced, tissue compositions are approximate, and the dental anatomy
-  carries CBCT artefacts. There is also an open misregistration bug (DEVLOG #1).
+  carries CBCT artefacts. Thorax HU are about 30–47 HU low without a beam-hardening correction (devlog issue #3).
 * **"Ground truth" is constructed.** Högberg & Winter's analysis is that synthetic
   phantoms function as *"known truths"*: *"workable approximations"*. They raise *"critical
   questions about how reliable knowledge is produced from data detached from reality"*.
@@ -162,7 +162,7 @@ and electronic noise (`physics.enableQuantumNoise/ElectronicNoise`).
 * **The C library has global state.** Each segment runs in a fresh `multiprocessing` *spawn*
   process. Consequence: any script that calls `run_axial_series` **must** have an
   `if __name__ == "__main__":` guard, or every worker re-runs your script (a fork bomb;
-  it happened, see DEVLOG).
+  it happened, see devlog/).
 * **XCIST's "HU" unit isn't calibrated** (`img·1000/recon.mu − 1000` with a fixed guess).
   ctsim always reconstructs in `/mm` and applies its own calibration.
 
@@ -225,7 +225,7 @@ pixel (0,0) of each slice, z strictly increasing, `SliceThickness = SpacingBetwe
 `ctsim/build_dental.py`, following the method of XCIST's official `DICOM_to_voxelized_phantom.py`:
 1. **Intensity → HU.** Clinical CT is already HU. CBCT isn't, so map two anchors: air
    (grey 0, clipped) → −1000 and the soft-tissue peak → +40. Check the histogram yourself:
-   automatic peak picking got this wrong once (DEVLOG §5).
+   automatic peak picking got this wrong once (devlog/2026-12-01.md §5).
 2. **Denoise** (median 3³ + Gaussian σ 0.5 voxel), so source noise isn't re-simulated as anatomy.
 3. **Metal** above 2600 HU, plus 3 voxels of blooming, is replaced by soft tissue. Re-add metal
    on purpose through anomalies.

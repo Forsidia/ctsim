@@ -18,8 +18,8 @@ Sub-commands
                 pseudo-CT, useful for picking anomaly coordinates in Slicer)
 
 Examples
-  python tools/make_slicer_views.py wholebody --src ~/programming/datasets/medical/phantoms-voxelised/Voxelized_mesh50XCAT_WholeBody/VoxWholeBody_658x280x1764.h33
-  python tools/make_slicer_views.py xcistchest --src ~/programming/datasets/medical/phantoms-voxelised/Adult_Male_50percentile_Chest_Phantom_1700x1050x900/adult_male_50percentile_chest.json
+  python tools/make_slicer_views.py wholebody --src /run/media/shreyak/DATA/datasets/dicom/digital_phantoms_voxelized/Voxelized_mesh50XCAT_WholeBody/VoxWholeBody_658x280x1764.h33
+  python tools/make_slicer_views.py xcistchest --src /run/media/shreyak/DATA/datasets/dicom/digital_phantoms_voxelized/Adult_Male_50percentile_Chest_Phantom_1700x1050x900/adult_male_50percentile_chest.json
   python tools/make_slicer_views.py baseline --src phantom/thorax_baseline/thorax_baseline.json
 """
 import argparse
@@ -33,6 +33,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+from ctsim.phantom import xcist_start_from_offset  # noqa: E402
 
 # label meaning inferred from position/volume (no label table ships with the file); see LEARNING.md
 WHOLEBODY_LABELS = {1: ("body_soft_tissue", (0.86, 0.66, 0.55)), 2: ("airway", (0.55, 0.85, 1.0)),
@@ -138,7 +139,8 @@ def cmd_xcistchest(a):
     names = {}
     for i, mat in enumerate(vp["mat_name"]):
         c, r, s = vp["cols"][i], vp["rows"][i], vp["slices"][i]
-        x0 = int(round((NX + 1) / 2 - vp["x_offset"][i])); y0 = int(round((NY + 1) / 2 - vp["y_offset"][i]))
+        x0 = xcist_start_from_offset(vp["x_offset"][i], c, NX, "x")
+        y0 = xcist_start_from_offset(vp["y_offset"][i], r, NY, "y")
         m = np.memmap(os.path.join(src_dir, vp["volumefractionmap_filename"][i]), dtype=np.int8,
                       mode="r").reshape(s, r, c)
         full = np.zeros((s // f, shp[1], shp[2]), np.float32)
@@ -156,11 +158,11 @@ def cmd_xcistchest(a):
         names[i + 1] = (mat, CHEST_COLORS.get(mat, (0.7, 0.7, 0.7)))
         print(f"  {mat}")
     vs = d0 * f
-    # source axes: +x Left, +y ANTERIOR, +z Superior -> y direction is -vs in LPS
-    origin = [-(shp[2] - 1) / 2 * vs, +(shp[1] - 1) / 2 * vs, -(shp[0] - 1) / 2 * vs]
+    # source axes (corrected offset reading): +x Left, +y Posterior, +z Superior = LPS
+    origin = [-(shp[2] - 1) / 2 * vs, -(shp[1] - 1) / 2 * vs, -(shp[0] - 1) / 2 * vs]
     present = [int(v) for v in np.unique(lab) if v]
     write_nrrd(os.path.join(a.out, f"xcist_chest_{vs:g}mm.seg.nrrd"), lab, (vs, vs, vs), origin,
-               directions=[(vs, 0, 0), (0, -vs, 0), (0, 0, vs)], extra=seg_fields(present, names, lab))
+               extra=seg_fields(present, names, lab))
 
 
 def cmd_baseline(a):

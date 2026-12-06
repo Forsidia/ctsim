@@ -84,6 +84,12 @@ def build_baseline(cfg, log=print):
         return build_dental_baseline(_p(b["source"]), os.path.dirname(js), os.path.basename(js)[:-5],
                                      search_paths=[_p(p) for p in cfg.get("material_search_paths", [])],
                                      log=log, **kw)
+    if b["builder"] == "icrp":
+        from .build_icrp import build_icrp_phantom
+        kw = {k: v for k, v in b.items() if k in ("voxel_mm", "supersample", "phantom", "inplane",
+                                                 "box_xy_mm", "margin_mm", "exclude_organs")}
+        return build_icrp_phantom(_p(b["source"]), os.path.dirname(js), os.path.basename(js)[:-5],
+                                  b["center_lps_mm"], b["z_size_mm"], log=log, **kw)
     raise ValueError(b["builder"])
 
 

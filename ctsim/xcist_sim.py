@@ -25,6 +25,8 @@ import time
 
 import numpy as np
 
+from .phantom import worker_count
+
 
 def plan_segments(z_min, z_max, slices_per_segment, slice_interval):
     """Tile [z_min, z_max] with axial segments that give a uniform slice grid."""
@@ -51,7 +53,7 @@ def _segment_worker(job):
     ct.resultsName = job["results_name"]
     ct.phantom.filename = job["phantom_json"]
     ct.phantom.centerOffset = [0.0, 0.0, -float(job["z_centre"])]
-    ct.phantom.projectorNumThreads = job.get("threads", os.cpu_count())
+    ct.phantom.projectorNumThreads = job.get("threads", worker_count())
     for k, v in job.get("overrides", {}).items():
         sect, key = k.split(".", 1)
         setattr(getattr(ct, sect), key, v)

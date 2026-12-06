@@ -10,7 +10,16 @@ XCIST voxelized phantom format (read by gecatsim/pyfiles/Phantom_Voxelized.py):
   linear attenuation coefficient at nominal density (from the material file),
   so a value of 0.5 means "half the nominal density of this material".
   The *_offset values are the 1-based index coordinates of the scanner
-  isocentre relative to the map's own first voxel.
+  isocentre relative to the map's own first voxel -- BUT XCIST's C projector
+  stores the y (row) axis running from +y to -y (DD3Proj: "z fastest (start -),
+  then x (start -), then y (start +)") while applying the offset along +y.
+  For a full-grid map this cancels out (the recon uses the same convention), but
+  a cropped map's y offset must be counted from the map's *last* row:
+      x_offset = (NX+1)/2 - x0            z_offset = (NZ+1)/2 - z0
+      y_offset = y0 + ny - (NY-1)/2       (== (NY+1)/2 - y0 when y0=0, ny=NY)
+  Verified by tools/test_offset_convention.py and by the official XCIST chest
+  phantom, whose exclusive binary maps tile with zero overlap only under this
+  reading (devlog/2026-12-06.md, issue #1).
 
 Here every material map lives on one *global* grid (shape nz, ny, nx with one
 isotropic-or-not spacing), and each map is stored only inside its bounding box
@@ -22,6 +31,30 @@ import json
 import os
 
 import numpy as np
+
+
+def worker_count(reserve=2):
+    """CPU workers to use: all cores minus `reserve` (default 2) so the desktop stays responsive.
+    Override with the CTSIM_WORKERS environment variable."""
+    env = os.environ.get("CTSIM_WORKERS")
+    if env:
+        return max(1, int(env))
+    return max(1, (os.cpu_count() or 1) - reserve)
+
+
+def xcist_offset_from_start(start, n, N, axis):
+    """XCIST json *_offset for a map of n voxels starting at global index `start`
+    on a global axis of N voxels (see module docstring for the y-axis quirk)."""
+    if axis == "y":
+        return start + n - (N - 1) / 2.0
+    return (N + 1) / 2.0 - start
+
+
+def xcist_start_from_offset(offset, n, N, axis):
+    """Inverse of xcist_offset_from_start: global start index of a map from its json offset."""
+    if axis == "y":
+        return int(round(offset - n + (N - 1) / 2.0))
+    return int(round((N + 1) / 2.0 - offset))
 
 
 class MaterialMap:
@@ -124,10 +157,9 @@ class VoxelPhantom:
             vp["volumefractionmap_datatype"].append("float")
             vp["cols"].append(c); vp["rows"].append(r); vp["slices"].append(s)
             vp["x_size"].append(dx); vp["y_size"].append(dy); vp["z_size"].append(dz)
-            # 1-based index of isocentre (global grid centre) relative to this map's first voxel
-            vp["x_offset"].append((nx + 1) / 2.0 - x0)
-            vp["y_offset"].append((ny + 1) / 2.0 - y0)
-            vp["z_offset"].append((nz + 1) / 2.0 - z0)
+            vp["x_offset"].append(xcist_offset_from_start(x0, c, nx, "x"))
+            vp["y_offset"].append(xcist_offset_from_start(y0, r, ny, "y"))
+            vp["z_offset"].append(xcist_offset_from_start(z0, s, nz, "z"))
         out = {"n_materials": len(self.maps), **vp,
                "ctsim_grid": {"shape_zyx": list(self.shape), "spacing_zyx_mm": list(self.spacing),
                               "axes": "x=patient Left, y=Posterior, z=Superior (DICOM LPS, HFS)",

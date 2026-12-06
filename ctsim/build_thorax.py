@@ -9,20 +9,21 @@ Steps
      the binary label maps into partial-volume fractions
   3. write a new XCIST phantom (json + float32 maps) via VoxelPhantom.save_xcist
 
-Orientation of the source phantom (derived from the XCIST map offsets, i.e. organ
-centre positions relative to the isocentre):
+Orientation of the source phantom (organ centres from the XCIST map offsets, read
+with the corrected y convention -- see ctsim/phantom.py and devlog/2026-12-06.md):
   heart centre x=+20.8 mm, liver centre x=-31.4 mm  -> +x (column) = patient Left
-  heart centre y=+25.5 mm, spine centre y=-59.9 mm  -> +y (row)    = Anterior
+  heart centre y=-25.5 mm, spine centre y=+59.9 mm  -> +y (row)    = Posterior
   liver/heart at low slice index                     -> +z (slice)  = Superior
-ctsim uses LPS (+y = Posterior), so the y axis is flipped here.  This is a pure
-re-indexing of anatomically correct data (heart stays on the left), not a mirror.
+i.e. the source is already LPS and is used as-is.  (Before 2026-12-06 the offsets
+were misread, which mirrored map centres; a y-flip then put the centres back but
+left every organ mirrored A-P inside its bounding box, with overlaps and holes.)
 """
 import json
 import os
 
 import numpy as np
 
-from .phantom import VoxelPhantom
+from .phantom import VoxelPhantom, xcist_start_from_offset
 
 
 def build_thorax_baseline(src_json, out_dir, basename, z_range_mm, factor=2, log=print):
@@ -62,8 +63,8 @@ def build_thorax_baseline(src_json, out_dir, basename, z_range_mm, factor=2, log
     for i in range(n):
         mat = vp["mat_name"][i]
         c, r, s = vp["cols"][i], vp["rows"][i], vp["slices"][i]
-        x0 = int(round((NX + 1) / 2 - vp["x_offset"][i]))
-        y0 = int(round((NY + 1) / 2 - vp["y_offset"][i]))
+        x0 = xcist_start_from_offset(vp["x_offset"][i], c, NX, "x")
+        y0 = xcist_start_from_offset(vp["y_offset"][i], r, NY, "y")
         a = np.memmap(os.path.join(src_dir, vp["volumefractionmap_filename"][i]),
                       dtype=np.int8, mode="r").reshape(s, r, c)
         ax0, ay0 = (x0 // f_) * f_, (y0 // f_) * f_
@@ -77,9 +78,7 @@ def build_thorax_baseline(src_json, out_dir, basename, z_range_mm, factor=2, log
             blk = slab.reshape((ke - kk) // f_, f_, slab.shape[1] // f_, f_,
                                slab.shape[2] // f_, f_).mean(axis=(1, 3, 5))
             out[(kk - k0) // f_:(ke - k0) // f_] = blk
-        # flip y (Anterior-increasing -> Posterior-increasing)
-        out = out[:, ::-1, :]
-        m = ph.add_map(mat, out, start=(0, shape[1] - ay1 // f_, ax0 // f_), crop=True)
+        m = ph.add_map(mat, out, start=(0, ay0 // f_, ax0 // f_), crop=True)
         if m is not None:
             log(f"[thorax]   {mat:18s} bbox start {m.start} shape {m.data.shape} "
                 f"sum-fraction {float(m.data.sum())*(d*f_)**3/1000:.1f} cm^3")
