@@ -22,6 +22,5 @@ output/icrp_jaw/*
 *.scan
 *.prep
 *.raw
-phantom/_prefix/
 # ICRP mesh parse cache
 *_mesh_cache.npz
